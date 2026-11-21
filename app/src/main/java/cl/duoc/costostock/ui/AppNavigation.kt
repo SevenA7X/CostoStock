@@ -1,20 +1,16 @@
 package cl.duoc.costostock.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -23,7 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import cl.duoc.costostock.data.room.CostoStockDataBase
+import cl.duoc.costostock.data.room.CostoStockDatabase
+import cl.duoc.costostock.model.LoteOferta
 import cl.duoc.costostock.viewmodel.AuthViewModel
 import cl.duoc.costostock.viewmodel.CarritoCheckoutViewModel
 import cl.duoc.costostock.viewmodel.CatalogoViewModel
@@ -44,9 +41,11 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val context = LocalContext.current
 
-    val database = remember { CostoStockDataBase.getDatabase(context) }
+    val database = remember { CostoStockDatabase.getDatabase(context) }
     val viewModelFactory = remember { ModulosViewModelFactory(database.voucherDao(), database.impactoDao()) }
     val authViewModel: AuthViewModel = viewModel()
+    val catalogoViewModel: CatalogoViewModel = viewModel()
+    var ultimoLoteSeleccionado by remember { mutableStateOf<LoteOferta?>(null) }
 
     val items = listOf(Screen.Ofertas, Screen.Mapa, Screen.Vouchers, Screen.Impacto)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -89,10 +88,10 @@ fun AppNavigation() {
             composable("panel_proveedor") { PanelProveedorScreen(navController = navController) }
 
             composable(Screen.Ofertas.route) {
-                CatalogoScreen(viewModel = viewModel<CatalogoViewModel>(), navController = navController)
+                CatalogoScreen(viewModel = catalogoViewModel, navController = navController)
             }
             composable(Screen.Mapa.route) {
-                MapaOfertasScreen(viewModel = viewModel<CatalogoViewModel>(), navController = navController)
+                MapaOfertasScreen(viewModel = catalogoViewModel, navController = navController)
             }
             composable(Screen.Vouchers.route) {
                 VouchersScreen(viewModel = viewModel<VouchersViewModel>(factory = viewModelFactory), navController = navController)
@@ -101,7 +100,12 @@ fun AppNavigation() {
                 ImpactoScreen(viewModel = viewModel<ImpactoViewModel>(factory = viewModelFactory))
             }
             composable("checkout") {
-                CarritoCheckoutScreen(viewModel = viewModel<CarritoCheckoutViewModel>(), navController = navController)
+                val checkoutViewModel: CarritoCheckoutViewModel = viewModel()
+                val lotes by catalogoViewModel.lotesVisibles.collectAsState()
+                LaunchedEffect(ultimoLoteSeleccionado, lotes) {
+                    checkoutViewModel.cargarDatosLote(ultimoLoteSeleccionado ?: lotes.firstOrNull())
+                }
+                CarritoCheckoutScreen(viewModel = checkoutViewModel, navController = navController)
             }
 
             composable("publicar_lote") {
@@ -109,7 +113,6 @@ fun AppNavigation() {
                 PublicarLoteScreen(navController = navController, viewModel = proveedorViewModel)
             }
 
-            // AQUI ESTABA EL OTRO ERROR (de la foto): Requiere VouchersViewModel, no ProveedorViewModel.
             composable("validar_voucher") {
                 ValidarVoucherScreen(navController = navController, viewModel = viewModel<VouchersViewModel>(factory = viewModelFactory))
             }
@@ -119,8 +122,13 @@ fun AppNavigation() {
                 arguments = listOf(navArgument("loteId") { type = NavType.LongType })
             ) { backStackEntry ->
                 val loteId = backStackEntry.arguments?.getLong("loteId") ?: 0L
+                val lotes by catalogoViewModel.lotesVisibles.collectAsState()
+                LaunchedEffect(loteId, lotes) {
+                    lotes.find { it.idLote == loteId }?.let { ultimoLoteSeleccionado = it }
+                }
+
                 DetalleOfertaScreen(
-                    viewModel = viewModel<CatalogoViewModel>(),
+                    viewModel = catalogoViewModel,
                     idLoteSeleccionado = loteId,
                     navController = navController
                 )

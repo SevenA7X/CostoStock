@@ -1,7 +1,15 @@
 package cl.duoc.costostock.viewmodel
 
+import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cl.duoc.costostock.data.network.RetrofitClient
+import cl.duoc.costostock.data.network.VoucherNetwork
+import cl.duoc.costostock.data.room.CostoStockDatabase
+import cl.duoc.costostock.data.room.VoucherEntity
+import cl.duoc.costostock.model.CategoriaProducto
+import cl.duoc.costostock.model.LoteOferta
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,16 +19,23 @@ import kotlinx.coroutines.launch
 
 data class CarritoCheckoutUiState(
     val idReserva: String = "RES-2026-9912",
+    val idLote: Long = 1L,
+    val idProveedor: Long = 1L,
+    val nombreProducto: String = "Pack Oferta CostoStock",
+    val requiereMayorEdad: Boolean = false,
     val compradorNombre: String = "",
     val compradorCorreo: String = "",
     val compradorTelefono: String = "",
     val subtotalProductos: Int = 42980,
-    val tiempoRestanteSegundos: Int = 600, // RF-12: 10 minutos
+    val tiempoRestanteSegundos: Int = 600,
     val reservaExpirada: Boolean = false,
     val errorNombre: String? = null,
     val errorCorreo: String? = null,
     val errorTelefono: String? = null,
-    val esFormularioValido: Boolean = false
+    val esFormularioValido: Boolean = false,
+    val compraExitosa: Boolean = false,
+    val estaCargando: Boolean = false,
+    val mensajeError: String? = null
 )
 
 class CarritoCheckoutViewModel : ViewModel() {
@@ -32,6 +47,19 @@ class CarritoCheckoutViewModel : ViewModel() {
 
     init {
         iniciarTemporizadorReserva()
+    }
+
+    fun cargarDatosLote(lote: LoteOferta?) {
+        if (lote != null) {
+            val esAlcohol = lote.categoria == CategoriaProducto.BEBIDAS_ALCOHOLICAS
+            _uiState.value = _uiState.value.copy(
+                idLote = lote.idLote,
+                idProveedor = lote.idProveedor,
+                nombreProducto = lote.nombreProducto,
+                subtotalProductos = lote.precioOfertaFinal,
+                requiereMayorEdad = esAlcohol
+            )
+        }
     }
 
     private fun iniciarTemporizadorReserva() {
@@ -110,6 +138,63 @@ class CarritoCheckoutViewModel : ViewModel() {
                 !state.reservaExpirada
 
         _uiState.value = _uiState.value.copy(esFormularioValido = esValido)
+    }
+
+    fun confirmarCompra(context: Context) {
+        val state = _uiState.value
+        if (!state.esFormularioValido || state.estaCargando) return
+
+        _uiState.value = _uiState.value.copy(estaCargando = true, mensajeError = null)
+
+        viewModelScope.launch {
+            try {
+                val peticionVoucher = VoucherNetwork(
+                    idTransaccionPago = state.idReserva,
+                    idLote = state.idLote,
+                    idProveedor = state.idProveedor,
+                    compradorNombre = state.compradorNombre,
+                    compradorEmail = state.compradorCorreo,
+                    cantidadUnidades = 1,
+                    montoTotalPagado = state.subtotalProductos.toDouble(),
+                    requiereVerificacionMayorEdad = state.requiereMayorEdad
+                )
+
+                val response = RetrofitClient.voucherApi.generarVoucher(peticionVoucher)
+
+                if (response.isSuccessful && response.body() != null) {
+                    val voucherRespuesta = response.body()!!
+
+                    val entidadLocal = VoucherEntity(
+                        id = voucherRespuesta.id ?: System.currentTimeMillis(),
+                        codigoQr = voucherRespuesta.codigoQr,
+                        idTransaccionPago = voucherRespuesta.idTransaccionPago,
+                        idLote = voucherRespuesta.idLote,
+                        idProveedor = voucherRespuesta.idProveedor,
+                        compradorNombre = voucherRespuesta.compradorNombre,
+                        compradorEmail = voucherRespuesta.compradorEmail,
+                        cantidadUnidades = voucherRespuesta.cantidadUnidades,
+                        montoTotalPagado = voucherRespuesta.montoTotalPagado,
+                        kgCo2Evitado = voucherRespuesta.kgCo2Evitado,
+                        requiereVerificacionMayorEdad = voucherRespuesta.requiereVerificacionMayorEdad,
+                        estado = voucherRespuesta.estado,
+                        fechaEmision = voucherRespuesta.fechaEmision ?: ""
+                    )
+
+                    val db = CostoStockDatabase.getDatabase(context)
+                    db.voucherDao().insertarVoucher(entidadLocal)
+
+                    _uiState.value = _uiState.value.copy(estaCargando = false, compraExitosa = true)
+                } else {
+                    val errorHttp = "Error Servidor (${response.code()}): ${response.errorBody()?.string()}"
+                    Log.e("VOUCHER_API", errorHttp)
+                    _uiState.value = _uiState.value.copy(estaCargando = false, mensajeError = errorHttp)
+                }
+            } catch (e: Exception) {
+                val errorRed = "Falla Red: ${e.javaClass.simpleName} - ${e.message}"
+                Log.e("VOUCHER_API", errorRed)
+                _uiState.value = _uiState.value.copy(estaCargando = false, mensajeError = errorRed)
+            }
+        }
     }
 
     override fun onCleared() {

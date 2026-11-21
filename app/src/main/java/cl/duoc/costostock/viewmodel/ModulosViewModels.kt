@@ -1,8 +1,10 @@
 package cl.duoc.costostock.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import cl.duoc.costostock.data.network.RetrofitClient
 import cl.duoc.costostock.data.room.ImpactoDao
 import cl.duoc.costostock.data.room.VoucherDao
 import cl.duoc.costostock.data.room.VoucherEntity
@@ -22,33 +24,68 @@ class VouchersViewModel(private val voucherDao: VoucherDao) : ViewModel() {
         .map { listaEntities ->
             listaEntities.map { entity ->
                 VoucherRetiro(
-                    idVoucher = entity.idVoucher,
-                    codigoOrdenQR = entity.codigoOrdenQR,
-                    idTransaccionPago = "TX-DEFAULT",
+                    idVoucher = entity.id,
+                    codigoOrdenQR = entity.codigoQr,
+                    idTransaccionPago = entity.idTransaccionPago,
                     comprador = CompradorLigero(
-                        nombreCompleto = entity.nombreComprador,
-                        correoElectronico = "correo@ejemplo.com",
+                        nombreCompleto = entity.compradorNombre,
+                        correoElectronico = entity.compradorEmail,
                         telefonoContacto = "+56900000000"
                     ),
-                    idLote = 0L,
-                    nombreProducto = entity.nombreProducto,
-                    cantidadUnidades = 1,
-                    subtotalPagado = entity.montoTotalPagado,
+                    idLote = entity.idLote,
+                    nombreProducto = "Lote #${entity.idLote}",
+                    cantidadUnidades = entity.cantidadUnidades,
+                    subtotalPagado = entity.montoTotalPagado.toInt(),
                     comisionPagada = 0,
-                    montoTotalPagado = entity.montoTotalPagado,
-                    idProveedor = 0L,
-                    nombreComercio = entity.nombreComercio,
-                    direccionExactaRetiro = entity.direccionExactaRetiro,
+                    montoTotalPagado = entity.montoTotalPagado.toInt(),
+                    idProveedor = entity.idProveedor,
+                    nombreComercio = "Proveedor #${entity.idProveedor}",
+                    direccionExactaRetiro = "Pendiente de definir",
                     coordenadasGpsRetiro = "0.0,0.0",
-                    horarioValidoRetiro = entity.horarioValidoRetiro,
+                    horarioValidoRetiro = "09:00 - 18:00",
                     kgCo2Evitado = entity.kgCo2Evitado,
-                    requiereVerificacionMayorEdad = false,
-                    estadoVoucher = EstadoVoucher.PAGADO_LISTO_RETIRO,
-                    fechaEmisionMillis = entity.fechaEmisionMillis
+                    requiereVerificacionMayorEdad = entity.requiereVerificacionMayorEdad,
+                    estadoVoucher = if (entity.estado == "PENDIENTE") EstadoVoucher.PAGADO_LISTO_RETIRO else EstadoVoucher.ENTREGADO,
+                    fechaEmisionMillis = System.currentTimeMillis()
                 )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // RF-17: Descarga el historial desde MS-Transacciones (Puerto 8081) y sincroniza con Room
+    fun sincronizarHistorialVouchers() {
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.voucherApi.obtenerHistorialVouchers()
+                if (response.isSuccessful && response.body() != null) {
+                    val entidades = response.body()!!.map { dto ->
+                        VoucherEntity(
+                            id = dto.id ?: System.currentTimeMillis(),
+                            codigoQr = dto.codigoQr,
+                            idTransaccionPago = dto.idTransaccionPago,
+                            idLote = dto.idLote,
+                            idProveedor = dto.idProveedor,
+                            compradorNombre = dto.compradorNombre,
+                            compradorEmail = dto.compradorEmail,
+                            cantidadUnidades = dto.cantidadUnidades,
+                            montoTotalPagado = dto.montoTotalPagado,
+                            kgCo2Evitado = dto.kgCo2Evitado,
+                            requiereVerificacionMayorEdad = dto.requiereVerificacionMayorEdad,
+                            estado = dto.estado,
+                            fechaEmision = dto.fechaEmision ?: ""
+                        )
+                    }
+                    if (entidades.isNotEmpty()) {
+                        voucherDao.limpiarHistorial()
+                        voucherDao.insertarVouchers(entidades)
+                    }
+                    Log.d("VOUCHER_SYNC", "Historial sincronizado: ${entidades.size} vouchers")
+                }
+            } catch (e: Exception) {
+                Log.e("VOUCHER_SYNC", "Modo offline activo: ${e.message}")
+            }
+        }
+    }
 
     fun guardarVoucherExitoso(voucher: VoucherEntity) {
         viewModelScope.launch {
@@ -56,7 +93,6 @@ class VouchersViewModel(private val voucherDao: VoucherDao) : ViewModel() {
         }
     }
 
-    // --- NUEVA FUNCIÓN PARA EL ESCÁNER ---
     fun validarYEntregarVoucher(codigoQR: String, onExito: () -> Unit) {
         viewModelScope.launch {
             val voucherEncontrado = vouchers.value.find { it.codigoOrdenQR == codigoQR }
@@ -81,7 +117,7 @@ class ImpactoViewModel(private val voucherDao: VoucherDao) : ViewModel() {
                 totalKgCo2Evitado = totalCo2,
                 equivalenciaArbolesPlantados = (totalCo2 / KG_CO2_POR_ARBOL).roundToInt(),
                 totalLotesVendidosOComprados = totalLotes,
-                montoLiquidoTotalAcumulado = listaEntities.sumOf { it.montoTotalPagado }
+                montoLiquidoTotalAcumulado = listaEntities.sumOf { it.montoTotalPagado }.toInt()
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

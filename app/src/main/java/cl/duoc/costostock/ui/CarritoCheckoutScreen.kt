@@ -24,14 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import cl.duoc.costostock.data.room.CostoStockDataBase
-import cl.duoc.costostock.data.room.VoucherEntity
 import cl.duoc.costostock.model.AlertaNotificacion
 import cl.duoc.costostock.model.TipoNotificacionPush
 import cl.duoc.costostock.util.GestorNotificaciones
 import cl.duoc.costostock.viewmodel.CarritoCheckoutViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,25 +39,37 @@ fun CarritoCheckoutScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val contexto = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-
-    //Instancio el gestor de notificaciones aqui arriba
     val gestorNotificaciones = remember { GestorNotificaciones(contexto) }
 
-    // Instancia de la base de datos Room y su DAO
-    val db = remember { CostoStockDataBase.getDatabase(contexto) }
-    val voucherDao = remember { db.voucherDao() }
-
-    var procesandoPago by remember { mutableStateOf(false) }
-    var pagoCompletado by remember { mutableStateOf(false) }
-
     val subtotal = state.subtotalProductos
-    val comisionServicio = (subtotal * 0.05).toInt() // 5% transparente
+    val comisionServicio = (subtotal * 0.05).toInt()
     val totalPagar = subtotal + comisionServicio
 
     val minutos = state.tiempoRestanteSegundos / 60
     val segundos = state.tiempoRestanteSegundos % 60
     val tiempoFormateado = String.format("%02d:%02d", minutos, segundos)
+
+    LaunchedEffect(state.compraExitosa) {
+        if (state.compraExitosa) {
+            Toast.makeText(contexto, "¡Reserva y Pago exitoso!", Toast.LENGTH_LONG).show()
+
+            val alertaOficial = AlertaNotificacion(
+                idNotificacion = System.currentTimeMillis(),
+                idLoteAsociado = 0L,
+                titulo = "¡Compra Exitosa en CostoStock!",
+                mensaje = "Tu voucher está listo y ayudaste a reducir emisiones de CO2. 🌱",
+                tipo = TipoNotificacionPush.OFERTA_CERCANA_GPS,
+                timestampEnvioMillis = System.currentTimeMillis()
+            )
+            gestorNotificaciones.mostrarNotificacion(alertaOficial)
+
+            delay(1000L)
+            onPagoExitoso()
+            navController.navigate("vouchers") {
+                popUpTo("ofertas") { inclusive = false }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -166,7 +175,7 @@ fun CarritoCheckoutScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                enabled = !procesandoPago && !pagoCompletado
+                enabled = !state.estaCargando && !state.compraExitosa
             )
 
             OutlinedTextField(
@@ -184,7 +193,7 @@ fun CarritoCheckoutScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                enabled = !procesandoPago && !pagoCompletado
+                enabled = !state.estaCargando && !state.compraExitosa
             )
 
             OutlinedTextField(
@@ -202,15 +211,29 @@ fun CarritoCheckoutScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                enabled = !procesandoPago && !pagoCompletado
+                enabled = !state.estaCargando && !state.compraExitosa
             )
+
+            state.mensajeError?.let { error ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             val colorBotonAnimado by animateColorAsState(
                 targetValue = when {
-                    pagoCompletado -> Color(0xFF2E7D32)
-                    procesandoPago -> MaterialTheme.colorScheme.secondary
+                    state.compraExitosa -> Color(0xFF2E7D32)
+                    state.estaCargando -> MaterialTheme.colorScheme.secondary
                     else -> MaterialTheme.colorScheme.primary
                 },
                 animationSpec = tween(durationMillis = 500),
@@ -218,50 +241,8 @@ fun CarritoCheckoutScreen(
             )
 
             Button(
-                onClick = {
-                    coroutineScope.launch {
-                        procesandoPago = true
-                        delay(2000L)
-                        procesandoPago = false
-                        pagoCompletado = true
-
-                        // Creación e inserción del voucher en SQLite con DATOS REALES DEL CLIENTE
-                        val nuevoVoucher = VoucherEntity(
-                            codigoOrdenQR = "QR-${System.currentTimeMillis()}",
-                            nombreProducto = "Pack de Productos CostoStock",
-                            nombreComercio = "Comercio Asociado",
-                            direccionExactaRetiro = "Dirección del local",
-                            horarioValidoRetiro = "Horario de retiro",
-                            estadoVoucher = "VÁLIDO",
-                            kgCo2Evitado = 0.5,
-                            fechaEmisionMillis = System.currentTimeMillis(),
-                            nombreComprador = state.compradorNombre, // <-- Usando nombre real
-                            montoTotalPagado = totalPagar            // <-- Usando total real
-                        )
-                        voucherDao.insertarVoucher(nuevoVoucher)
-
-                        Toast.makeText(contexto, "¡Reserva y Pago exitoso!", Toast.LENGTH_LONG).show()
-
-                        val alertaOficial = AlertaNotificacion(
-                            idNotificacion = System.currentTimeMillis(),
-                            idLoteAsociado = 0L,
-                            titulo = "¡Compra Exitosa en CostoStock!",
-                            mensaje = "Tu voucher está listo y ayudaste a reducir emisiones de CO2. 🌱",
-                            tipo = TipoNotificacionPush.OFERTA_CERCANA_GPS,
-                            timestampEnvioMillis = System.currentTimeMillis()
-                        )
-
-                        gestorNotificaciones.mostrarNotificacion(alertaOficial)
-
-                        delay(1000L)
-                        onPagoExitoso()
-
-                        navController.navigate("vouchers") {
-                            popUpTo("ofertas") { inclusive = false }
-                        }
-                    }
-                },
-                enabled = state.esFormularioValido && !state.reservaExpirada && !procesandoPago && !pagoCompletado,
+                onClick = { viewModel.confirmarCompra(contexto) },
+                enabled = state.esFormularioValido && !state.reservaExpirada && !state.estaCargando && !state.compraExitosa,
                 colors = ButtonDefaults.buttonColors(containerColor = colorBotonAnimado),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -269,7 +250,7 @@ fun CarritoCheckoutScreen(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    if (procesandoPago) {
+                    if (state.estaCargando) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -279,9 +260,9 @@ fun CarritoCheckoutScreen(
                                 color = Color.White,
                                 strokeWidth = 2.dp
                             )
-                            Text("Procesando pago con pasarela...", color = Color.White)
+                            Text("Contactando al servidor...", color = Color.White)
                         }
-                    } else if (pagoCompletado) {
+                    } else if (state.compraExitosa) {
                         Text("¡Pago Exitoso! ✓", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     } else {
                         Text("PAGAR ($${totalPagar})", fontSize = 16.sp, fontWeight = FontWeight.Bold)
