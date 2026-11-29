@@ -74,7 +74,7 @@ Los artefactos firmados de distribución se encuentran alojados en la carpeta en
 
 Repositorio Backend: https://github.com/SevenA7X/Backend-CostoStock
 
-Tablero Trello: https://github.com/users/SevenA7X/projects/3
+Tablero Projects: https://github.com/users/SevenA7X/projects/3
 
 Captura de APK Firmado
 Captura de Llave .jks Generada
