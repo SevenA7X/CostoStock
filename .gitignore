@@ -1,0 +1,22 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Firma del APK: las CLAVES no se suben; la llave (.jks) y el APK firmado
+# se entregan en la carpeta entrega/ (lo pide la rúbrica)
+keystore.properties
+*.jks
+*.keystore
+!entrega/*.jks
