@@ -4,84 +4,79 @@
 
 CostoStock es una aplicación móvil nativa para Android diseñada para la adquisición de lotes de productos a punto de expirar o en sobrestock a precios de oferta bajo su valor normal. Su objetivo principal es mitigar el desperdicio de alimentos mientras calcula y transparenta la reducción de la huella de carbono de cada usuario.
 
-## 🛠 Tecnologías y Arquitectura
-Proyecto desarrollado 100% en **Kotlin**, adoptando las directrices modernas de Google para el ecosistema Android:
-- **Lenguaje:** Kotlin
-- **UI Declarativa:** Jetpack Compose (Material Design 3)
-- **Arquitectura:** MVVM (Model-View-ViewModel) con dependencias inyectadas vía `ViewModelFactory`
-- **Red y Consumo de APIs:** Retrofit 2 + Gson + OkHttp (instancias independientes para microservicios propios y API externa)
-- **Persistencia Local:** Room Database (SQLite)
-- **Asincronía:** Coroutines y `StateFlow`
-- **Navegación:** Jetpack Navigation Compose
-- **Hardware y SO:** Google Play Services (Location API), Android `NotificationManager` y Camera API
-- **Pruebas Unitarias y Cobertura:** Kotest + MockK + `kotlinx-coroutines-test` + JaCoCo
+## 👥 Integrantes del Equipo
+
+* **MARIO ANTONIO QUINTERO ALMENDRAS:** Configuración de arquitectura MVVM, `CatalogoViewModel`, integración GPS y pantallas Catálogo, Mapa y Detalle.
+* **ROMINA PAZ CARRASCO RUIZ:** Diseño de `CarritoCheckoutScreen`, `CarritoCheckoutViewModel`, configuración de `AppNavigation` e integración de red.
+* **NICOLAS FERNANDO JARAMILLO ZAMORA:** Configuración de Base de Datos Room, DAOs, Gestor de Notificaciones Nativas y pantallas de Vouchers e Impacto.
+* **NICOL ANDREINA VALERO LOPEZ:** Creación de `ProveedorViewModel`, integración de Cámara nativa y pantallas PublicarLote y ValidarVoucher.
 
 ---
 
-## 👥 Nombres de los/las estudiantes
+## ✨ Funcionalidades Implementadas
 
-- **MARIO ANTONIO QUINTERO ALMENDRAS:** 
-  - **[BASE]** Configuración de arquitectura MVVM, dependencias Gradle y Contrato de Datos.
-  - **[Módulo 1]** Creación de `CatalogoViewModel`, integración de recurso nativo GPS y diseño de pantallas Catálogo, Mapa y Detalle.
-
-- **ROMINA PAZ CARRASCO RUIZ:** 
-  - **[Módulo 2]** Diseño de `CarritoCheckoutScreen`, creación de `CarritoCheckoutViewModel`, configuración de `AppNavigation` e integración de red.
-
-- **NICOLAS FERNANDO JARAMILLO ZAMORA:** 
-  - **[Módulo 3]** Configuración de Base de Datos Room, DAOs, Gestor de Notificaciones Nativas y pantallas de Vouchers e Impacto.
-
-- **NICOL ANDREINA VALERO LOPEZ:** 
-  - **[Módulo 4]** Creación de `ProveedorViewModel`, integración de recurso nativo Cámara y diseño de pantallas PublicarLote y ValidarVoucher.
+* **Autenticación y Roles:** Registro e inicio de sesión reales conectados a `ms-usuarios` (contraseñas cifradas con BCrypt y validación de RUT módulo 11) para compradores y comercios.
+* **Catálogo y Geolocalización (GPS):** Listado en tiempo real de lotes activos, alternancia entre lista y mapa visual, y filtrado por radio de distancia (5, 15 o 30 km) mediante la fórmula de Haversine.
+* **Carrito, Checkout y Notificaciones:** Reserva temporal con temporizador de 10 minutos, cálculo automático de comisión del 5%, generación de voucher digital y alertas push locales mediante `NotificationManager`.
+* **Panel de Proveedor y Validación QR:** Publicación de lotes con captura fotográfica nativa en Base64, edición de stock/precios, retiro de ofertas, métricas del comercio y validación de vouchers mediante código QR.
+* **Persistencia Local e Impacto Ambiental:** Almacenamiento en base de datos local Room (`SQLite`) y cálculo de kilogramos de CO₂ evitados equivalentes en árboles plantados al año.
+* **Consulta de Productos Externos:** Búsqueda por código de barras conectada directamente a Open Food Facts para visualizar marca, imagen, Nutri-Score, Eco-Score y huella de carbono.
 
 ---
 
-## ✨ Funcionalidades implementadas
+## 🔌 Endpoints Utilizados
 
-### 1. Arquitectura y Navegación
-- **Implementación MVVM:** Estructuración de la arquitectura utilizando **Jetpack Compose** y flujos reactivos mediante `StateFlow` y `ViewModel`.
-- **Navegación Centralizada:** Gestión de rutas mediante `NavHost` y una barra inferior, soportando transiciones animadas y paso de parámetros seguros entre pantallas.
+### Microservicios Propios (Repositorio [`Backend-CostoStock`](https://github.com/SevenA7X/Backend-CostoStock), Spring Boot + Kotlin)
 
-### 2. Catálogo y Filtrado en Tiempo Real
-- **Catálogo Dinámico:** Despliegue de ofertas con opciones para alternar dinámicamente entre vista de lista y simulación de mapa visual.
-- **Filtrado Espacial (GPS):** Filtrado de productos basado en el radio de distancia (5, 15 o 30 km), empleando la fórmula matemática de **Haversine** para cálculos de proximidad exactos.
-- **Motor de Actualización:** Proceso en segundo plano que oculta automáticamente los productos sin stock y actualiza los estados al finalizar o caducar la oferta.
+| Pantalla / Módulo | Método y Ruta | Microservicio |
+| :--- | :--- | :--- |
+| Login | `POST /api/auth/login` | `ms-usuarios` (`8082`) |
+| Registro de usuario | `POST /api/auth/registro` | `ms-usuarios` (`8082`) |
+| Registro de comercio | `POST /api/proveedores/registro` | `ms-usuarios` (`8082`) |
+| Catálogo y mapa | `GET /api/catalogo?lat&lon&radioKm` | `ms-transacciones` (`8081`) |
+| Publicar lote | `POST /api/lotes` | `ms-transacciones` (`8081`) |
+| Panel: mis lotes | `GET /api/lotes?idProveedor={id}` | `ms-transacciones` (`8081`) |
+| Panel: editar lote | `PUT /api/lotes/{id}` | `ms-transacciones` (`8081`) |
+| Panel: retirar lote | `DELETE /api/lotes/{id}` | `ms-transacciones` (`8081`) |
+| Panel: métricas | `GET /api/proveedores/{id}/metricas` | `ms-transacciones` (`8081`) |
+| Checkout | `POST /api/vouchers/generar` | `ms-transacciones` (`8081`) |
+| Validar voucher | `POST /api/vouchers/validar?codigoQr&idProveedor` | `ms-transacciones` (`8081`) |
+| Mis vouchers | `GET /api/vouchers` | `ms-transacciones` (`8081`) |
 
-### 3. Geolocalización y Hardware
-- **Integración GPS:** Uso de Google Play Services (`FusedLocationProviderClient`) para la captura precisa de las coordenadas del dispositivo.
-- **Gestión de Permisos:** Administración en tiempo de ejecución para el acceso a la ubicación y a la cámara nativa para la captura fotográfica de los lotes.
+### API Externa (Retrofit Independiente)
 
-### 4. Proceso de Reserva (Checkout) y Notificaciones
-- **Sistema de Reserva:** Bloqueo de compra temporal mediante un temporizador de 10 minutos mientras se completa la validación del formulario de contacto.
-- **Gestión Comercial:** Cálculo automático de una comisión por servicio del 5% y generación de un voucher digital de retiro tras simular el pago.
-- **Alertas Nativas:** Emisión de notificaciones Push locales mediante `NotificationManager` para alertar al usuario sobre la transacción exitosa.
+| Uso | Método y Endpoint |
+| :--- | :--- |
+| Ficha técnica y huella de carbono | `GET https://world.openfoodfacts.org/api/v2/product/{codigoBarras}?fields=product_name,brands,quantity,image_front_url,nutriscore_grade,environmental_score_grade,environmental_score_data` |
 
-### 5. Módulo de Proveedores y Códigos QR
-- **Publicación de Lotes:** Formulario con validaciones de campos y reglas de negocio estrictas que restringen la venta de alimentos frescos (ej. carne, fruta, verdura).
-- **Transparencia de Precios:** Cálculo automático de una comisión comercial del 10% para estructurar y transparentar el precio final de la oferta al proveedor.
-- **Validación de Autenticidad:** Pantalla de validación de códigos QR que verifica el voucher, previniendo la entrega de cupones expirados, ya entregados o pertenecientes a otros comercios.
+### Cuentas de Prueba
 
-### 6. Impacto Ambiental y Persistencia Local
-- **Persistencia de Datos:** Implementación de base de datos local con motor **Room** (`SQLite`) para asegurar la persistencia de las métricas y el historial de vouchers.
-- **Métricas Ecológicas:** Cálculo y visualización de impacto ambiental, transformando el total de kilogramos de CO2 evitados en su equivalencia de árboles plantados al año.
-
-### 7. Integración con los microservicios propios (Backend Spring Boot)
-- **Login y registro reales:** `LoginScreen`, `RegistroScreen` y `RegistroProveedorScreen` llaman a **ms-usuarios** (contraseña cifrada con BCrypt, RUT validado con módulo 11). El rol que devuelve el servidor decide si se entra al catálogo o al Panel de Comercio.
-- **CRUD de lotes desde la interfaz:** publicar (`POST`), listar mis lotes (`GET`), editar stock y monto (`PUT`) y retirar (`DELETE`) contra **ms-transacciones**, con la foto de la cámara enviada en Base64.
-- **Panel de Comercio con datos del servidor:** ventas del mes, CO₂ evitado y vouchers pendientes/entregados.
-- **Validación de vouchers en el servidor:** el QR escaneado (o escrito a mano) se valida con `POST /api/vouchers/validar`.
-- **Compra:** el checkout genera el voucher en `ms-transacciones` y precarga los datos del usuario con sesión activa.
-
-### 8. API externa: Open Food Facts
-- Se consume **directamente desde la app** con una instancia de Retrofit **separada** (`network/externa/OpenFoodFactsApiService.kt`), sin interferir con los microservicios propios ni con los datos locales.
-- Pantalla **Consultar producto** (`ProductoExternoScreen`): con un código de barras muestra nombre, marca, imagen, Nutri-Score, Eco-Score y **huella de carbono (kg CO₂e/kg)**. Se abre desde el botón 🔍 del catálogo y desde el Panel de Comercio.
-- En **Publicar Lote**, el botón 🔍 junto al código de barras autocompleta nombre y descripción del producto.
+| Correo | Contraseña | Rol |
+| :--- | :--- | :--- |
+| `test@duocuc.cl` | `123456` | Comprador |
+| `minimarket@costostock.cl` | `comercio123` | Comercio validado |
+| `botilleria@costostock.cl` | `comercio123` | Comercio validado |
 
 ---
 
-## 🏗 Arquitectura de la app
+## 🚀 Pasos para Ejecutar el Proyecto
 
-```text
-UI (Jetpack Compose)  ──►  ViewModel (StateFlow)  ──►  Repository (Resultado<T>)  ──►  Retrofit
-                                                                                     ├─ ms-usuarios      :8082
-                                                                                     ├─ ms-transacciones :8081
-                                                                                     └─ Open Food Facts  (API externa, instancia propia)
+1. **Levantar el Backend:** Abrir el repositorio [`Backend-CostoStock`](https://github.com/SevenA7X/Backend-CostoStock) en IntelliJ IDEA y ejecutar en paralelo `ms-usuarios` (puerto `8082`) y `ms-transacciones` (puerto `8081`).
+2. **Abrir en Android Studio:** Importar la carpeta raíz `costostock` y esperar a que finalice la sincronización de Gradle.
+3. **Conectar Dispositivo Físico por USB:** Activar la *Depuración por USB* en el teléfono Android y ejecutar en la terminal de Android Studio los túneles de puerto:
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8081 tcp:8081
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8082 tcp:8082
+
+
+🔐 APK Firmado, Llave (.jks) y Planificación (Trello)
+Los artefactos firmados de distribución se encuentran alojados en la carpeta entrega/ del repositorio (entrega/app-release.apk y entrega/costostock-release.jks).
+
+Repositorio Backend: https://github.com/SevenA7X/Backend-CostoStock
+
+Tablero Trello: https://github.com/users/SevenA7X/projects/3
+
+
+
+
+   
