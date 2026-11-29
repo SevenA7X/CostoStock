@@ -76,6 +76,17 @@ Repositorio Backend: https://github.com/SevenA7X/Backend-CostoStock
 
 Tablero Trello: https://github.com/users/SevenA7X/projects/3
 
+Captura de APK Firmado
+Captura de Llave .jks Generada
+
+**Captura 1** 
+<img width="687" height="642" alt="Captura 1" src="https://github.com/user-attachments/assets/d17fa3ce-4829-4204-8933-c8bedf3a7ba7" />
+
+**Captura 2**
+<img width="552" height="275" alt="Captura 2" src="https://github.com/user-attachments/assets/4f490ba4-b0ae-4c3d-b6a3-a2a54308f413" />
+
+
+
 
 
 
