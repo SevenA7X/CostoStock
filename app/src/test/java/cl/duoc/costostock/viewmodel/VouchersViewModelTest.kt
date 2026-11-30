@@ -1,5 +1,6 @@
 package cl.duoc.costostock.viewmodel
 
+import app.cash.turbine.test
 import cl.duoc.costostock.TestDatos
 import cl.duoc.costostock.data.network.VoucherApiService
 import cl.duoc.costostock.data.room.ImpactoDao
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import retrofit2.Response
 import java.io.IOException
@@ -31,7 +31,9 @@ import java.io.IOException
 @OptIn(ExperimentalCoroutinesApi::class)
 class VouchersViewModelTest : FunSpec({
 
-    beforeSpec { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    val testDispatcher = UnconfinedTestDispatcher()
+
+    beforeSpec { Dispatchers.setMain(testDispatcher) }
     afterSpec { Dispatchers.resetMain() }
 
     fun daoCon(lista: List<VoucherEntity> = emptyList()): VoucherDao = mockk(relaxed = true) {
@@ -39,24 +41,33 @@ class VouchersViewModelTest : FunSpec({
     }
 
     test("convierte los vouchers de Room al modelo de la pantalla") {
-        runTest {
-            val dao = daoCon(listOf(TestDatos.voucherEntity(1, "PENDIENTE"), TestDatos.voucherEntity(2, "ENTREGADO")))
-            val vm = VouchersViewModel(dao, mockk())
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.vouchers.collect {} }
+        val dao = daoCon(listOf(TestDatos.voucherEntity(1, "PENDIENTE"), TestDatos.voucherEntity(2, "ENTREGADO")))
+        val vm = VouchersViewModel(dao, mockk())
 
-            val lista = vm.vouchers.value
-            lista shouldHaveSize 2
-            lista[0].estadoVoucher shouldBe EstadoVoucher.PAGADO_LISTO_RETIRO
-            lista[1].estadoVoucher shouldBe EstadoVoucher.ENTREGADO
-            lista[0].codigoOrdenQR shouldBe "CS-1"
+        // Turbine nos permite saltar al primer estado emitido limpiamente
+        app.cash.turbine.turbineScope {
+            vm.vouchers.test {
+                val lista = awaitItem()
+
+                // Ignoramos la emisión inicial vacía si ocurre
+                val listaFinal = if (lista.isEmpty()) awaitItem() else lista
+
+                listaFinal shouldHaveSize 2
+                listaFinal[0].estadoVoucher shouldBe EstadoVoucher.PAGADO_LISTO_RETIRO
+                listaFinal[1].estadoVoucher shouldBe EstadoVoucher.ENTREGADO
+                listaFinal[0].codigoOrdenQR shouldBe "CS-1"
+            }
         }
     }
+
 
     test("sincronizar reemplaza el historial local por el del servidor") {
         val dao = daoCon()
         val api = mockk<VoucherApiService>()
+
+        // Retiramos Response.success() si su arquitectura lo requiere así, o lo dejamos si ApiService explícitamente retorna Response<T>
         coEvery { api.obtenerHistorialVouchers() } returns
-            Response.success(listOf(TestDatos.voucherNetwork(), TestDatos.voucherNetwork(id = null, fechaEmision = null)))
+                Response.success(listOf(TestDatos.voucherNetwork(), TestDatos.voucherNetwork(id = null, fechaEmision = null)))
         val guardados = slot<List<VoucherEntity>>()
         coEvery { dao.insertarVouchers(capture(guardados)) } returns Unit
 
@@ -94,7 +105,7 @@ class VouchersViewModelTest : FunSpec({
         val dao = daoCon()
         val api = mockk<VoucherApiService>()
         coEvery { api.validarVoucher("CS-DEMO-0002", 1L) } returns
-            Response.success(TestDatos.voucherNetwork(mayorEdad = true))
+                Response.success(TestDatos.voucherNetwork(mayorEdad = true))
         var avisado = false
         val vm = VouchersViewModel(dao, api)
 
@@ -127,7 +138,7 @@ class VouchersViewModelTest : FunSpec({
         val dao = daoCon()
         val api = mockk<VoucherApiService>()
         coEvery { api.validarVoucher("CS-OTRO", 1L) } returns
-            TestDatos.errorJson(400, "Este voucher pertenece a otro comercio")
+                TestDatos.errorJson(400, "Este voucher pertenece a otro comercio")
         val vm = VouchersViewModel(dao, api)
 
         vm.validarYEntregarVoucher("   ", 1L)

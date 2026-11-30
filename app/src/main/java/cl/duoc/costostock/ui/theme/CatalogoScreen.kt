@@ -1,5 +1,5 @@
 package cl.duoc.costostock.ui
-
+import cl.duoc.costostock.ui.MapaOfertasScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn

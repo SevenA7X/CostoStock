@@ -33,7 +33,7 @@ class CarritoCheckoutViewModelTest : FunSpec({
         id = 3L, nombre = "Vino tinto 750 ml", descripcion = "Caja", categoria = categoria,
         precioNormal = 8000.0, precioOferta = 4500.0, stock = 4, latitud = -33.0, longitud = -71.6,
         finOferta = "2099-01-01T10:00:00", fechaCaducidad = "2099-12-31T23:59:00", kgCo2Evitado = 0.8,
-        esAlcohol = alcohol, tiendaNombre = "Botillería", activo = true
+        esAlcohol = alcohol, tiendaNombre = "Botillería", activo = true, fotoBase64 = null
     ).toDomainModel()
 
     fun ventaLista(api: VoucherApiService = mockk()) = CarritoCheckoutViewModel(api, iniciarTemporizador = false).apply {

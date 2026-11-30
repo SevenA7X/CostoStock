@@ -45,7 +45,7 @@ class NetworkYCatalogoTest : FunSpec({
         id = id, nombre = "Producto", descripcion = "Desc", categoria = categoria,
         precioNormal = precioNormal, precioOferta = precioOferta, stock = stock,
         latitud = -33.0, longitud = -71.6, finOferta = finOferta, fechaCaducidad = fechaCaducidad,
-        kgCo2Evitado = 1.0, esAlcohol = esAlcohol, tiendaNombre = "Tienda", activo = activo
+        kgCo2Evitado = 1.0, esAlcohol = esAlcohol, tiendaNombre = "Tienda", activo = activo, fotoBase64 = null
     )
 
     test("LoteOfertaDto calcula el estado del lote igual que el backend") {

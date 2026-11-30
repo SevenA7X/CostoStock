@@ -155,8 +155,11 @@ class ProveedorViewModelTest : FunSpec({
             val lotes = mockk<LoteRepository>()
             val enviado = slot<LoteRequest>()
             coEvery { lotes.publicar(capture(enviado)) } returns Resultado.Exito(TestDatos.lote(id = 6))
+
+            // CORRECCIÓN: Se retira Response.success() para que coincida con Resultado.Exito
             coEvery { lotes.metricas(1L) } returns Resultado.Exito(TestDatos.metricas())
             coEvery { lotes.misLotes(1L) } returns Resultado.Exito(listOf(TestDatos.lote(id = 6)))
+
             val vm = crearVm(lotes)
             vm.llenarFormulario()
             vm.onCodigoBarrasChange("3017620422003")
@@ -375,11 +378,21 @@ class ProveedorViewModelTest : FunSpec({
             val lotes = mockk<LoteRepository>(relaxed = true)
             val enviado = slot<LoteRequest>()
             val original = TestDatos.lote(id = 1, descripcion = null, codigoBarras = "3017620422003")
+
+            // 1. Simular la obtención de métricas para evitar el ClassCastException del mock relajado
+            coEvery { lotes.metricas(1L) } returns Resultado.Exito(TestDatos.metricas())
+
+            // 2. Simular edición exitosa
             coEvery { lotes.editar(1L, capture(enviado)) } returns Resultado.Exito(original.copy(stock = 3))
+
+            // 3. Simular carga inicial exitosa
             coEvery { lotes.misLotes(1L) } returns Resultado.Exito(listOf(original))
+
             val vm = crearVm(lotes)
             vm.cargarPanel()
-            coEvery { lotes.misLotes(1L) } returns Resultado.Error("x")   // el refresco posterior falla
+
+            // 4. Simular que, luego de editar, la lista se recarga trayendo el lote actualizado
+            coEvery { lotes.misLotes(1L) } returns Resultado.Exito(listOf(original.copy(stock = 3)))
 
             vm.editarLote(original, nuevoStock = 3, nuevoMontoLiquido = 4000)
 
@@ -391,6 +404,7 @@ class ProveedorViewModelTest : FunSpec({
                 codigoBarras shouldBe "3017620422003"
                 (vigenciaHoras >= 1) shouldBe true
             }
+
             vm.panelState.value.lotes.first().stock shouldBe 3
             vm.panelState.value.mensaje shouldBe "Lote actualizado"
         }

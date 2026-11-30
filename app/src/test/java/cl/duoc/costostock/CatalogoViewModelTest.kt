@@ -60,7 +60,8 @@ class CatalogoViewModelTest : FunSpec({
         kgCo2Evitado = 1.2,
         esAlcohol = esAlcohol,
         tiendaNombre = tiendaNombre,
-        activo = activo
+        activo = activo,
+        fotoBase64 = null
     )
 
     test("Debe cargar el catálogo desde MS-Transacciones y mapear categorías correctamente") {

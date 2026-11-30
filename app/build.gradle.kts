@@ -158,6 +158,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.test)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("app.cash.turbine:turbine:1.0.0")
 
     // Room / SQLite para Persistencia Local
     implementation(libs.androidx.room.runtime)
@@ -167,6 +168,9 @@ dependencies {
     // Retrofit + Gson
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
+
+    // MAPA REAL
+    implementation("org.osmdroid:osmdroid-android:6.1.18")
 
     // Jetpack Compose BOM + UI
     implementation(platform(libs.androidx.compose.bom))
