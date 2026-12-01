@@ -67,7 +67,20 @@ CostoStock es una aplicación móvil nativa para Android diseñada para la adqui
    ```powershell
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8081 tcp:8081
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8082 tcp:8082
+---
 
+## Conexión al Backend en la Nube (AWS EC2)
+
+La aplicación móvil se comunica directamente con los microservicios desplegados en **AWS EC2** mediante la IP elástica `184.196.220.78`.
+
+### Configuración de Endpoints (`RetrofitClient.kt`)
+
+* **Microservicio de Transacciones (`ms-transacciones`):** `http://184.196.220.78:8081/`
+* **Microservicio de Usuarios (`ms-usuarios`):** `http://184.196.220.78:8082/`
+
+### Requisitos de Red
+* Contar con acceso a internet en el emulador o dispositivo físico Android (no requiere servidores locales ni túneles `adb reverse`).
+* Tráfico HTTP habilitado en `AndroidManifest.xml` (`android:usesCleartextTraffic="true"`).
 
 🔐 APK Firmado, Llave (.jks) y Planificación (Trello)
 Los artefactos firmados de distribución se encuentran alojados en la carpeta entrega/ del repositorio (entrega/app-release.apk y entrega/costostock-release.jks).
