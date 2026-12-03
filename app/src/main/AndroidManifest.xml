@@ -10,7 +10,7 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Permiso para conectarse a Internet -->
+
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

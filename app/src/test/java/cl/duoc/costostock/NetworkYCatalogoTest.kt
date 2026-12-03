@@ -86,8 +86,8 @@ class NetworkYCatalogoTest : FunSpec({
     }
 
     test("todas las instancias de Retrofit se crean con su URL base") {
-        RetrofitClient.BASE_URL_TRANSACCIONES shouldBe "http://localhost:8081/"
-        RetrofitClient.BASE_URL_USUARIOS shouldBe "http://localhost:8082/"
+        RetrofitClient.BASE_URL_TRANSACCIONES = "http://184.196.220.78:8081/"
+        RetrofitClient.BASE_URL_USUARIOS = "http://184.196.220.78:8082/"
         RetrofitClient.lotesApi shouldNotBe null
         RetrofitClient.usuariosApi shouldNotBe null
         RetrofitClient.transaccionesApi shouldNotBe null

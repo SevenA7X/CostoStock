@@ -13,8 +13,8 @@ interface ApiService {
 }
 
 object RetrofitInstance {
-    // Apunta al puerto 8081 del host mediante adb reverse o 10.0.2.2
-    private const val BASE_URL = "http://localhost:8081/"
+    // Apunta al microservicio de transacciones/vouchers en AWS (puerto 8081)
+    private const val BASE_URL = "http://184.196.220.78:8081/"
 
     val api: ApiService by lazy {
         Retrofit.Builder()
