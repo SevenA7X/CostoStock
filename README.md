@@ -85,6 +85,35 @@ La aplicación móvil se comunica directamente con los microservicios desplegado
 
 ---
 
+## 📐 Diagrama de Arquitectura del Sistema
+
+```mermaid
+flowchart LR
+    subgraph Android["📱 App Móvil Android (Kotlin + Jetpack Compose)"]
+        UI["Pantallas UI (Material 3)"]
+        VM["ViewModels (MVVM + StateFlow)"]
+        ROOM["Base de Datos Local (Room / SQLite)"]
+        HW["Hardware (Cámara QR + GPS)"]
+        UI <--> VM
+        VM <--> ROOM
+        VM <--> HW
+    end
+
+    subgraph AWS["☁️ AWS EC2 (184.196.220.78)"]
+        MSU["ms-usuarios (:8082)\nAuth, Roles y RUT"]
+        MST["ms-transacciones (:8081)\nCatálogo, Lotes y Vouchers QR"]
+        MSN["ms-notificaciones (:8083)\nAlertas de Estado"]
+    end
+
+    OFF["🌍 API Externa\nOpen Food Facts"]
+
+    VM -- "Retrofit / REST JSON" --> MSU
+    VM -- "Retrofit / REST JSON" --> MST
+    VM -- "Retrofit / REST JSON" --> MSN
+    VM -- "Consulta Código de Barras" --> OFF
+---
+
+
 ## 🔐 APK Firmado, Llave (.jks) y Planificación
 
 Los artefactos firmados de distribución se encuentran alojados en la carpeta `entrega/` del proyecto (`entrega/app-release.apk`, `entrega/Clave JKS` y `entrega/LEEME.txt`).
