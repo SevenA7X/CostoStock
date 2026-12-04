@@ -63,11 +63,15 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VouchersScreen(viewModel: VouchersViewModel, navController: NavController) {
+fun VouchersScreen(
+    viewModel: VouchersViewModel,
+    navController: NavController,
+    emailUsuario: String? = null
+) {
     val vouchers by viewModel.vouchers.collectAsState()
 
-    LaunchedEffect(Unit) {
-        viewModel.sincronizarHistorialVouchers()
+    LaunchedEffect(emailUsuario) {
+        viewModel.sincronizarHistorialVouchers(emailUsuario)
     }
 
     Scaffold(

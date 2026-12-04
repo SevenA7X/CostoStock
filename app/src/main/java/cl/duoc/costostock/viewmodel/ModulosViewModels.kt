@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -40,50 +40,76 @@ class VouchersViewModel(
     val validacion: StateFlow<EstadoValidacion> = _validacion.asStateFlow()
     private var ultimoCodigoProcesado: String? = null
 
-    val vouchers: StateFlow<List<VoucherRetiro>> = voucherDao.obtenerTodosLosVouchers()
-        .map { listaEntities ->
-            listaEntities.map { entity ->
-                VoucherRetiro(
-                    idVoucher = entity.id,
-                    codigoOrdenQR = entity.codigoQr,
-                    idTransaccionPago = entity.idTransaccionPago,
-                    comprador = CompradorLigero(
-                        nombreCompleto = entity.compradorNombre,
-                        correoElectronico = entity.compradorEmail,
-                        telefonoContacto = "+56900000000"
-                    ),
-                    idLote = entity.idLote,
-                    nombreProducto = "Lote #${entity.idLote}",
-                    cantidadUnidades = entity.cantidadUnidades,
-                    subtotalPagado = entity.montoTotalPagado.toInt(),
-                    comisionPagada = 0,
-                    montoTotalPagado = entity.montoTotalPagado.toInt(),
-                    idProveedor = entity.idProveedor,
-                    nombreComercio = "Proveedor #${entity.idProveedor}",
-                    direccionExactaRetiro = "Pendiente de definir",
-                    coordenadasGpsRetiro = "0.0,0.0",
-                    horarioValidoRetiro = "09:00 - 18:00",
-                    kgCo2Evitado = entity.kgCo2Evitado,
-                    requiereVerificacionMayorEdad = entity.requiereVerificacionMayorEdad,
-                    estadoVoucher = if (entity.estado == "PENDIENTE") EstadoVoucher.PAGADO_LISTO_RETIRO else EstadoVoucher.ENTREGADO,
-                    fechaEmisionMillis = System.currentTimeMillis()
-                )
+    private val _emailActivo = MutableStateFlow<String?>(null)
+
+    fun configurarUsuarioActivo(email: String?) {
+        val normalizado = email?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        if (_emailActivo.value != normalizado) {
+            _emailActivo.value = normalizado
+            if (normalizado == null) {
+                viewModelScope.launch { voucherDao.limpiarHistorial() }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
 
-    // RF-17: Descarga el historial desde MS-Transacciones (Puerto 8081) y sincroniza con Room
-    fun sincronizarHistorialVouchers() {
+    val vouchers: StateFlow<List<VoucherRetiro>> = combine(
+        voucherDao.obtenerTodosLosVouchers(),
+        _emailActivo
+    ) { listaEntities, email ->
+        if (email.isNullOrBlank()) {
+            emptyList()
+        } else {
+            listaEntities
+                .filter { it.compradorEmail.trim().equals(email, ignoreCase = true) }
+                .map { entity ->
+                    VoucherRetiro(
+                        idVoucher = entity.id,
+                        codigoOrdenQR = entity.codigoQr,
+                        idTransaccionPago = entity.idTransaccionPago,
+                        comprador = CompradorLigero(
+                            nombreCompleto = entity.compradorNombre,
+                            correoElectronico = entity.compradorEmail,
+                            telefonoContacto = "+56900000000"
+                        ),
+                        idLote = entity.idLote,
+                        nombreProducto = "Lote #${entity.idLote}",
+                        cantidadUnidades = entity.cantidadUnidades,
+                        subtotalPagado = entity.montoTotalPagado.toInt(),
+                        comisionPagada = 0,
+                        montoTotalPagado = entity.montoTotalPagado.toInt(),
+                        idProveedor = entity.idProveedor,
+                        nombreComercio = "Proveedor #${entity.idProveedor}",
+                        direccionExactaRetiro = "Pendiente de definir",
+                        coordenadasGpsRetiro = "0.0,0.0",
+                        horarioValidoRetiro = "09:00 - 18:00",
+                        kgCo2Evitado = entity.kgCo2Evitado,
+                        requiereVerificacionMayorEdad = entity.requiereVerificacionMayorEdad,
+                        estadoVoucher = if (entity.estado == "PENDIENTE") EstadoVoucher.PAGADO_LISTO_RETIRO else EstadoVoucher.ENTREGADO,
+                        fechaEmisionMillis = System.currentTimeMillis()
+                    )
+                }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // RF-17: Descarga solo los vouchers del comprador activo desde MS-Transacciones (Puerto 8081)
+    fun sincronizarHistorialVouchers(emailUsuario: String? = _emailActivo.value) {
+        val email = emailUsuario?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        configurarUsuarioActivo(email)
+
         viewModelScope.launch {
+            if (email == null) {
+                voucherDao.limpiarHistorial()
+                return@launch
+            }
             try {
-                val response = api.obtenerHistorialVouchers()
+                val response = api.obtenerVouchersPorComprador(email)
                 if (response.isSuccessful && response.body() != null) {
                     val entidades = response.body()!!.map { aEntidad(it) }
+                    voucherDao.limpiarHistorial()
                     if (entidades.isNotEmpty()) {
-                        voucherDao.limpiarHistorial()
                         voucherDao.insertarVouchers(entidades)
                     }
-                    Log.d("VOUCHER_SYNC", "Historial sincronizado: ${entidades.size} vouchers")
+                    Log.d("VOUCHER_SYNC", "Historial de $email sincronizado: ${entidades.size} vouchers")
                 }
             } catch (e: Exception) {
                 Log.e("VOUCHER_SYNC", "Modo offline activo: ${e.message}")
@@ -97,8 +123,7 @@ class VouchersViewModel(
         }
     }
 
-    // POST /api/vouchers/validar?codigoQr=...&idProveedor=... en ms-transacciones:
-    // valida que el voucher exista, sea de este comercio y no esté entregado/cancelado, y lo marca ENTREGADO.
+    // POST /api/vouchers/validar?codigoQr=...&idProveedor=... en ms-transacciones
     fun validarYEntregarVoucher(codigoQR: String, idProveedor: Long?, onExito: () -> Unit = {}) {
         val codigo = codigoQR.trim()
         if (codigo.isEmpty() || codigo == ultimoCodigoProcesado || _validacion.value is EstadoValidacion.Validando) return
@@ -149,9 +174,23 @@ class VouchersViewModel(
 }
 
 class ImpactoViewModel(voucherDao: VoucherDao) : ViewModel() {
-    val estado: StateFlow<ImpactoUiState> = voucherDao.obtenerTodosLosVouchers()
-        .map { vouchers -> calcularImpacto(vouchers) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ImpactoUiState())
+    private val _emailActivo = MutableStateFlow<String?>(null)
+
+    fun configurarUsuarioActivo(email: String?) {
+        _emailActivo.value = email?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+    }
+
+    val estado: StateFlow<ImpactoUiState> = combine(
+        voucherDao.obtenerTodosLosVouchers(),
+        _emailActivo
+    ) { vouchers, email ->
+        val propios = if (email.isNullOrBlank()) {
+            emptyList()
+        } else {
+            vouchers.filter { it.compradorEmail.trim().equals(email, ignoreCase = true) }
+        }
+        calcularImpacto(propios)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ImpactoUiState())
 }
 
 class ModulosViewModelFactory(

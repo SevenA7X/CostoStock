@@ -47,13 +47,16 @@ fun AppNavigation() {
     val authViewModel: AuthViewModel = viewModel()
     val catalogoViewModel: CatalogoViewModel = viewModel()
     val proveedorViewModel: ProveedorViewModel = viewModel()
+    val vouchersViewModel: VouchersViewModel = viewModel(factory = viewModelFactory)
+    val impactoViewModel: ImpactoViewModel = viewModel(factory = viewModelFactory)
     val authState by authViewModel.uiState.collectAsState()
 
-    // Sesión de ms-usuarios -> el panel del comercio usa su idProveedor real
+    // Sincroniza la sesión activa (comercio y cliente)
     LaunchedEffect(authState.sesion) {
-        authState.sesion?.let { sesion ->
-            proveedorViewModel.configurarSesion(sesion.idProveedor, sesion.nombreComercio, sesion.estadoVerificacion)
-        }
+        val sesion = authState.sesion
+        proveedorViewModel.configurarSesion(sesion?.idProveedor, sesion?.nombreComercio, sesion?.estadoVerificacion)
+        vouchersViewModel.sincronizarHistorialVouchers(sesion?.email)
+        impactoViewModel.configurarUsuarioActivo(sesion?.email)
     }
     var ultimoLoteSeleccionado by remember { mutableStateOf<LoteOferta?>(null) }
 
@@ -102,6 +105,8 @@ fun AppNavigation() {
                     onCerrarSesion = {
                         authViewModel.cerrarSesion()
                         proveedorViewModel.configurarSesion(null, null, null)
+                        vouchersViewModel.configurarUsuarioActivo(null)
+                        impactoViewModel.configurarUsuarioActivo(null)
                     }
                 )
             }
@@ -117,10 +122,14 @@ fun AppNavigation() {
                 MapaOfertasScreen(viewModel = catalogoViewModel, navController = navController)
             }
             composable(Screen.Vouchers.route) {
-                VouchersScreen(viewModel = viewModel<VouchersViewModel>(factory = viewModelFactory), navController = navController)
+                VouchersScreen(
+                    viewModel = vouchersViewModel,
+                    navController = navController,
+                    emailUsuario = authState.sesion?.email
+                )
             }
             composable(Screen.Impacto.route) {
-                ImpactoScreen(viewModel = viewModel<ImpactoViewModel>(factory = viewModelFactory))
+                ImpactoScreen(viewModel = impactoViewModel)
             }
             composable("checkout") {
                 val checkoutViewModel: CarritoCheckoutViewModel = viewModel()
@@ -139,7 +148,7 @@ fun AppNavigation() {
             composable("validar_voucher") {
                 ValidarVoucherScreen(
                     navController = navController,
-                    viewModel = viewModel<VouchersViewModel>(factory = viewModelFactory),
+                    viewModel = vouchersViewModel,
                     idProveedor = authState.sesion?.idProveedor
                 )
             }
