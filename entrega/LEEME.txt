@@ -1,1 +1,36 @@
-Copiar aquí: costostock-release.apk y costostock-release.jks
+====================================================================
+ENTREGA FINAL - COSTOSTOCK (APLICACIÓN MÓVIL ANDROID)
+====================================================================
+
+1. ARCHIVOS INCLUIDOS EN ESTA CARPETA
+- app-release.apk : Paquete instalable de producción firmado (Release).
+- Clave JKS       : Archivo Keystore utilizado para firmar el APK.
+- LEEME.txt       : Instrucciones de instalación, firma y credenciales.
+
+2. CREDENCIALES DE FIRMA (KEYSTORE)
+- Archivo Keystore     : Clave JKS
+- Keystore Password    : duoc2026
+- Key Alias            : Llave JKS
+- Key Password         : duoc2026
+
+3. REPOSITORIOS DEL PROYECTO
+- Frontend Android (Kotlin / Jetpack Compose): [URL de tu repo móvil]
+- Backend Microservicios (Spring Boot / AWS): https://github.com/SevenA7X/Backend-CostoStock
+
+4. CUENTAS DE PRUEBA PRECARGADAS (BACKEND AWS)
+- Cliente / Comprador:
+  * Correo: test@duocuc.cl | Clave: 123456
+  (También se puede registrar cualquier correo nuevo desde la app).
+
+- Comercios / Proveedores (Clave universal: comercio123):
+  * Minimarket Demo      : minimarket@costostock.cl (Lotes #1, #2, #3)
+  * Botillería El Puerto : botilleria@costostock.cl (Lotes #4, #5, #6 - incluye +18)
+  * Supermercado La Costa: ferreteria@costostock.cl (Lotes #7, #8, #9)
+  * Almacén Los Pinos    : almacen@costostock.cl    (Lotes #10, #11, #12)
+  * Panadería El Sol     : panaderia@costostock.cl  (Lotes #13, #14, #15)
+
+5. INSTRUCCIONES DE INSTALACIÓN DEL APK
+1. Transferir "app-release.apk" a un dispositivo Android (API 26 o superior).
+2. Abrir el archivo y habilitar "Instalar aplicaciones de orígenes desconocidos" si el sistema lo solicita.
+3. Iniciar sesión con las credenciales de prueba (requiere conexión a internet para conectar con AWS EC2).
+====================================================================
