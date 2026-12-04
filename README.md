@@ -93,7 +93,42 @@ flowchart TD
 
 ## 📱 Capturas de Pantalla de la Aplicación
 
-> *(Arrastra aquí desde el editor de GitHub tus capturas de pantalla de la app funcionando: Login, Catálogo/Mapa, Carrito, Voucher QR e Impacto CO₂, y Panel de Comercio)*
+Login Usuario 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/8a312131-f97a-4e66-9b73-811a25b09f68" />
+
+Catalogo Usuario 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/9ca6f888-db86-416c-b109-ff1231ad6637" />
+
+Mapa Usuario
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/135bb007-1403-4910-8919-1b056f0ae3cc" />
+
+Reserva de Producto 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/cf303ca1-fa81-4e89-92fb-c2c9e2cb0717" />
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/5555a567-5787-4922-a3c3-478a9754d1b1" />
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/083c47b1-833d-492f-bd97-56236ff70b98" />
+
+Voucher Usuario 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/af56c344-4747-4b95-866b-5a54011ed6d8" />
+
+Impacto ambiental Usuario 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/824c1b5a-a8c3-47fc-832f-81d3014da410" />
+
+Panel Vista Comercio 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/aa038c3c-59c2-4deb-9e2a-3e91e23d72ee" />
+
+Validación de Voucher de Usuario en el comercio asociado 
+<img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/41040b35-47e2-4d62-a468-ec85bc791e04" />
+
+
+
+
+
+
+
+
+
+
+
 
 ---
 
